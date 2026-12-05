@@ -1,12 +1,14 @@
 """Current state of mepo managed repositories"""
 
-import time
 import shlex
-import multiprocessing as mp
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from itertools import repeat
 
 from ..state import MepoState
 from ..git import GitRepository
 from ..utilities import colors
+from ..utilities import mepoconfig
 from ..utilities import shellcmd
 from ..utilities import statcolor
 from ..utilities.version import version_to_string
@@ -21,11 +23,23 @@ def run(args):
     allcomps = MepoState.read_state()
     # max_width = len(max([comp.name for comp in allcomps], key=len))
     max_width = max([len(comp.name) for comp in allcomps])
-    if args.parallel:
-        with mp.Pool() as pool:
-            result = pool.starmap(
-                check_component_status,
-                [(comp, args.ignore_permissions) for comp in allcomps],
+    cli_jobs = getattr(args, "jobs", None)
+    if getattr(args, "parallel", False):
+        print(
+            "Warning: --parallel is deprecated and will be removed in version 3; use -j 4 instead.",
+            file=sys.stderr,
+        )
+        if cli_jobs is None:
+            cli_jobs = 4
+    jobs = mepoconfig.resolve_jobs("status", cli_jobs)
+    if jobs > 1:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            result = list(
+                pool.map(
+                    check_component_status,
+                    allcomps,
+                    repeat(args.ignore_permissions),
+                )
             )
         print_status(allcomps, result, max_width, args.nocolor, args.hashes)
     else:
@@ -45,12 +59,13 @@ def check_component_status(comp, ignore_permissions):
     except AttributeError:
         _ignore_submodules = None
 
+    version = git.get_version()
     # version_to_string can strip off 'origin/' for display purposes
     # so we save the "internal" name for comparison
-    internal_state_branch_name = git.get_version()[0]
+    internal_state_branch_name = version[0]
 
     # This can return non "origin/" names for detached head branches
-    curr_ver = version_to_string(git.get_version(), git)
+    curr_ver = version_to_string(version, git)
     orig_ver = version_to_string(comp.version, git)
 
     # This command is to try and work with git tag oddities
@@ -66,7 +81,6 @@ def check_component_status(comp, ignore_permissions):
 def print_status(allcomps, result, max_width, nocolor=False, hashes=False):
     """Print the status of all components"""
     for index, comp in enumerate(allcomps):
-        time.sleep(0.025)
         print_component_status(comp, result[index], max_width, nocolor, hashes)
 
 

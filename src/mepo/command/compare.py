@@ -1,8 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
 from shutil import get_terminal_size
 
 from ..state import MepoState
 
 from ..utilities import colors
+from ..utilities import mepoconfig
 from ..utilities.version import version_to_string
 from ..utilities.version import sanitize_version_string
 
@@ -11,22 +13,41 @@ from ..git import GitRepository
 VER_LEN = 30
 
 
+def _get_component_versions(comp):
+    git = GitRepository(comp.remote, comp.local)
+    curr_ver = version_to_string(git.get_version(), git)
+    orig_ver = version_to_string(comp.version, git)
+    # This command is to try and work with git tag oddities
+    curr_ver = sanitize_version_string(orig_ver, curr_ver, git)
+    return orig_ver, curr_ver
+
+
 def run(args):
     allcomps = MepoState.read_state()
+    jobs = mepoconfig.resolve_jobs("compare", getattr(args, "jobs", None))
+    if jobs > 1:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            versions = list(pool.map(_get_component_versions, allcomps))
+    else:
+        versions = [_get_component_versions(comp) for comp in allcomps]
 
-    if not any_differing_repos(allcomps):
+    differing = [
+        (comp, orig, curr)
+        for comp, (orig, curr) in zip(allcomps, versions)
+        if curr not in orig
+    ]
+    if not differing:
         print("No repositories have changed")
     else:
-        max_namelen, max_origlen = calculate_header_lengths(allcomps, args.all)
+        entries = (
+            list(zip(allcomps, versions))
+            if args.all
+            else [(comp, (orig, curr)) for comp, orig, curr in differing]
+        )
+        max_namelen = max(max(len(comp.name) for comp, _ in entries), 4)
+        max_origlen = max(len(orig) for _, (orig, _) in entries)
         print_header(max_namelen, max_origlen)
-        for comp in allcomps:
-            git = GitRepository(comp.remote, comp.local)
-            curr_ver = version_to_string(git.get_version(), git)
-            orig_ver = version_to_string(comp.version, git)
-
-            # This command is to try and work with git tag oddities
-            curr_ver = sanitize_version_string(orig_ver, curr_ver, git)
-
+        for comp, (orig_ver, curr_ver) in zip(allcomps, versions):
             print_cmp(
                 comp.name,
                 orig_ver,
@@ -37,50 +58,6 @@ def run(args):
                 args.nocolor,
                 args.wrap,
             )
-
-
-def any_differing_repos(allcomps):
-
-    for comp in allcomps:
-        git = GitRepository(comp.remote, comp.local)
-        curr_ver = version_to_string(git.get_version(), git)
-        orig_ver = version_to_string(comp.version, git)
-
-        # This command is to try and work with git tag oddities
-        curr_ver = sanitize_version_string(orig_ver, curr_ver, git)
-
-        if curr_ver not in orig_ver:
-            return True
-
-    return False
-
-
-def calculate_header_lengths(allcomps, all_repos=False):
-    names = []
-    versions = []
-    for comp in allcomps:
-        git = GitRepository(comp.remote, comp.local)
-
-        # We want to base the display on changed repos
-        # if we don't ask for all repos
-        if not all_repos:
-            curr_ver = version_to_string(git.get_version(), git)
-            orig_ver = version_to_string(comp.version, git)
-
-            # This command is to try and work with git tag oddities
-            curr_ver = sanitize_version_string(orig_ver, curr_ver, git)
-
-            if curr_ver not in orig_ver:
-                names.append(comp.name)
-                versions.append(version_to_string(comp.version, git))
-        else:
-            names.append(comp.name)
-            versions.append(version_to_string(comp.version, git))
-    max_namelen = len(max(names, key=len))
-    # Note: max_namelen could be 3 characters but we want at least 4 for "Repo"
-    max_namelen = max(max_namelen, 4)
-    max_origlen = len(max(versions, key=len))
-    return max_namelen, max_origlen
 
 
 def print_header(max_namelen, max_origlen):

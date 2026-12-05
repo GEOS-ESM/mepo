@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `-j` / `--jobs` CLI options to `mepo clone`, `mepo status`, `mepo compare`, `mepo fetch`, and `mepo diff`, along with a shared `git.jobs` default and per-command `<command>.jobs` overrides in `~/.mepoconfig` (precedence: CLI `-j`/`--jobs` > `<command>.jobs` > `git.jobs` > `1`).
+- Parallel `mepo clone` schedules repositories using a nesting tree derived from component `local` paths so parent repositories complete before nested children, while `status`, `compare`, and `diff` preserve component order.
+- Added a runtime Git >= 2.36 check when cloning components that combine partial cloning with `recurse_submodules: true`, and documented Python/Git requirements in `README.md`.
+
+### Deprecated
+
+- Deprecated `--parallel` on `mepo status` and `mepo restore-state` for removal in version 3 (kept as shorthand for 4 threads, i.e., `-j 4` on `status`; use `-j`/`--jobs` or `~/.mepoconfig` instead).
+
+### Changed
+
+- `GitRepository.clone` now uses `git clone --no-checkout`, applies `.git/info/sparse-checkout` before `git checkout`, and initializes recursive submodules via `git submodule update --init --recursive [--filter=...]`, avoiding downloading default-branch and sparse-excluded blobs in partial clones.
+- Replaced `multiprocessing.Pool` in `mepo status` and `mepo restore-state` with bounded `ThreadPoolExecutor` (`restore-state` remains serial by default regardless of `git.jobs`), removed the per-component `time.sleep(0.025)` in `mepo status`, and eliminated redundant Git calls in `status`, `sanitize_version_string`, and `compare` (now querying each repository once instead of three times).
+
 ## [2.7.0] - 2026-11-19
 
 ### Changed

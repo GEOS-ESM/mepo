@@ -1,10 +1,23 @@
+import functools
 import os
+import re
 import shutil
 import shlex
 import subprocess as sp
 
 from .utilities import shellcmd
 from .utilities.exceptions import RepoAlreadyClonedError
+
+MIN_GIT_VERSION_SUBMODULE_FILTER = (2, 36)
+
+
+@functools.lru_cache(maxsize=1)
+def get_git_version():
+    output = shellcmd.run(["git", "--version"], output=True).strip()
+    match = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", output)
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups() if part is not None)
 
 
 def get_editor():
@@ -41,17 +54,32 @@ class GitRepository:
     def get_remote_url(self):
         return self.__remote
 
-    def clone(self, version=None, recurse=None, partial=None, verbose=False):
+    def clone(
+        self, version=None, recurse=None, partial=None, verbose=False, sparse=None
+    ):
         """
         Execute `git clone` command
         version is tag or branch
         """
         PARTIAL = {"blobless": " --filter=blob:none", "treeless": " --filter=tree:0"}
+        if recurse and partial is not None:
+            git_version = get_git_version()
+            if (
+                git_version is not None
+                and git_version < MIN_GIT_VERSION_SUBMODULE_FILTER
+            ):
+                raise RuntimeError(
+                    f"Git >= 2.36 is required for partial clones with recurse_submodules "
+                    f"(found {'.'.join(map(str, git_version))}). Upgrade Git or clone without --partial."
+                )
+        no_checkout = version is not None or sparse is not None
 
         cmd = "git clone "
+        if no_checkout:
+            cmd += " --no-checkout "
         if partial is not None:
             cmd += PARTIAL[partial]
-        if recurse is not None:
+        if recurse and not no_checkout:
             cmd += " --recurse-submodules "
             if partial is not None:
                 cmd += " --also-filter-submodules "
@@ -69,14 +97,21 @@ class GitRepository:
             )
         retries = self.__run_with_retries(cmd, verbose, cleanup)
 
-        if version is not None:
+        if sparse is not None:
+            self._configure_sparse(sparse)
+
+        if no_checkout:
+            target = version if version is not None else "HEAD"
             # blobless checkouts fetch from the remote, so they can fail transiently too
-            checkout_cmd = self.__git + " checkout "
-            if recurse is not None:
-                checkout_cmd += " --recurse-submodules "
             # --force: a failed attempt can leave a half-switched tree; repo is new, nothing to lose
-            checkout_cmd += "--force --quiet {}".format(version)
+            checkout_cmd = self.__git + " checkout --force --quiet {}".format(target)
             retries += self.__run_with_retries(checkout_cmd, verbose, False)
+            if recurse:
+                sub_cmd = self.__git + " submodule update --init --recursive"
+                if partial is not None:
+                    sub_cmd += PARTIAL[partial]
+                sub_cmd += " --quiet"
+                retries += self.__run_with_retries(sub_cmd, verbose, False)
         return retries
 
     def __run_with_retries(self, cmd, verbose, cleanup):
@@ -100,12 +135,15 @@ class GitRepository:
             cmd2 = self.__git + " checkout --detach"
             shellcmd.run(shlex.split(cmd2), retry=True)
 
-    def sparsify(self, sparse_config):
+    def _configure_sparse(self, sparse_config):
         dst = os.path.join(self.__local_path_abs, ".git", "info", "sparse-checkout")
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy(sparse_config, dst)
         cmd1 = self.__git + " config core.sparseCheckout true"
         shellcmd.run(shlex.split(cmd1))
+
+    def sparsify(self, sparse_config):
+        self._configure_sparse(sparse_config)
         cmd2 = self.__git + " read-tree -mu HEAD"
         shellcmd.run(shlex.split(cmd2), retry=True)
 

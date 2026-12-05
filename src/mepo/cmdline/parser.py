@@ -15,6 +15,18 @@ def get_version():
     return metadata.version("mepo")
 
 
+def _positive_int(value):
+    try:
+        ivalue = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"invalid positive int value: {value!r}"
+        ) from exc
+    if ivalue < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1, got {value!r}")
+    return ivalue
+
+
 class LocationAction(argparse._StoreTrueAction):
 
     def __init__(self, option_strings, dest, const=True, help=None):
@@ -169,6 +181,14 @@ class MepoArgParser:
             action="store_true",
             help="Show git's error output and retry notices for clone and post-clone checkout attempts (or set verbose = true in [git] of ~/.mepoconfig)",
         )
+        clone.add_argument(
+            "-j",
+            "--jobs",
+            metavar="N",
+            type=_positive_int,
+            default=None,
+            help="Maximum number of repositories to clone in parallel (default: 1, or clone.jobs / git.jobs in ~/.mepoconfig)",
+        )
 
     def __list(self):
         listcomps = self.subparsers.add_parser(
@@ -198,7 +218,17 @@ class MepoArgParser:
             "--hashes", action="store_true", help="Print the exact hash of the HEAD."
         )
         status.add_argument(
-            "--parallel", action="store_true", help="Run the parallel version."
+            "--parallel",
+            action="store_true",
+            help="Deprecated (will be removed in version 3); equivalent to -j 4.",
+        )
+        status.add_argument(
+            "-j",
+            "--jobs",
+            metavar="N",
+            type=_positive_int,
+            default=None,
+            help="Maximum number of repositories to check in parallel (default: 1, or status.jobs / git.jobs in ~/.mepoconfig)",
         )
 
     def __restore_state(self):
@@ -208,7 +238,9 @@ class MepoArgParser:
             aliases=mepoconfig.get_command_alias("restore-state"),
         )
         restore_state.add_argument(
-            "--parallel", action="store_true", help="Run the parallel version."
+            "--parallel",
+            action="store_true",
+            help="Deprecated (will be removed in version 3); checks status with 4 threads.",
         )
 
     def __diff(self):
@@ -244,6 +276,14 @@ class MepoArgParser:
             metavar="comp-name",
             nargs="*",
             help="Component to list branches in",
+        )
+        diff.add_argument(
+            "-j",
+            "--jobs",
+            metavar="N",
+            type=_positive_int,
+            default=None,
+            help="Maximum number of repositories to diff in parallel (default: 1, or diff.jobs / git.jobs in ~/.mepoconfig)",
         )
 
     def __checkout(self):
@@ -325,6 +365,14 @@ class MepoArgParser:
         )
         fetch.add_argument("-t", "--tags", action="store_true", help="Fetch tags.")
         fetch.add_argument("-f", "--force", action="store_true", help="Force action.")
+        fetch.add_argument(
+            "-j",
+            "--jobs",
+            metavar="N",
+            type=_positive_int,
+            default=None,
+            help="Maximum number of repositories to fetch in parallel (default: 1, or fetch.jobs / git.jobs in ~/.mepoconfig)",
+        )
 
     def __branch(self):
         branch = self.subparsers.add_parser(
@@ -413,6 +461,14 @@ class MepoArgParser:
             "--wrap",
             action="store_true",
             help="Tells command to ignore terminal size and wrap",
+        )
+        compare.add_argument(
+            "-j",
+            "--jobs",
+            metavar="N",
+            type=_positive_int,
+            default=None,
+            help="Maximum number of repositories to compare in parallel (default: 1, or compare.jobs / git.jobs in ~/.mepoconfig)",
         )
 
     def __reset(self):
