@@ -100,6 +100,18 @@ class GitRepository:
             cmd2 = self.__git + " checkout --detach"
             shellcmd.run(shlex.split(cmd2), retry=True)
 
+    def switch(self, version, create=False, detach=False, recurse=None):
+        cmd = ["git", "-C", self.__local_path_abs, "switch", "--quiet"]
+        if recurse:
+            cmd.append("--recurse-submodules")
+        if detach:
+            cmd.append("--detach")
+        if create:
+            cmd.extend(["-c", version])
+        else:
+            cmd.append(version)
+        shellcmd.run(cmd, retry=True)
+
     def sparsify(self, sparse_config):
         dst = os.path.join(self.__local_path_abs, ".git", "info", "sparse-checkout")
         os.makedirs(os.path.dirname(dst), exist_ok=True)
