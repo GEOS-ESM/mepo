@@ -40,6 +40,12 @@ class MepoTagArgParser:
             help="Message for the tag",
         )
         create.add_argument(
+            "-f",
+            "--force",
+            action="store_true",
+            help="Replace an existing tag with the given name (be careful!)",
+        )
+        create.add_argument(
             "comp_name",
             metavar="comp-name",
             nargs="*",

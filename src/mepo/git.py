@@ -190,34 +190,19 @@ class GitRepository:
         cmd = self.__git + " branch {}".format(branch_name)
         shellcmd.run(shlex.split(cmd))
 
-    def create_tag(self, tag_name, annotate, message, tf_file=None):
+    def create_tag(self, tag_name, annotate, message, tf_file=None, force=False):
+        cmd = ["git", "-C", self.__local_path_abs, "tag"]
+        if force:
+            cmd.append("--force")
         if annotate:
             if tf_file:
-                cmd = [
-                    "git",
-                    "-C",
-                    self.__local_path_abs,
-                    "tag",
-                    "-a",
-                    "-F",
-                    tf_file,
-                    tag_name,
-                ]
+                cmd.extend(["-a", "-F", tf_file, tag_name])
             elif message:
-                cmd = [
-                    "git",
-                    "-C",
-                    self.__local_path_abs,
-                    "tag",
-                    "-a",
-                    "-m",
-                    message,
-                    tag_name,
-                ]
+                cmd.extend(["-a", "-m", message, tag_name])
             else:
                 raise Exception("This should not happen")
         else:
-            cmd = ["git", "-C", self.__local_path_abs, "tag", tag_name]
+            cmd.append(tag_name)
         shellcmd.run(cmd)
 
     def delete_branch(self, branch_name, force):
