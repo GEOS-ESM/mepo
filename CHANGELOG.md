@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added support for `.` as a component argument (e.g., `mepo fetch .`, `mepo develop .`, `mepo whereis .`) to target the repository containing the current working directory (#293).
+
 ## [2.7.0] - 2026-11-19
 
 ### Changed
