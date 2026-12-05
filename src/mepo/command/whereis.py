@@ -12,6 +12,8 @@ def run(args):
             # the root dir of the project. Mainly used by mepo-cd
             print(MepoState.get_root_dir())
         else:
+            if args.comp_name == ".":
+                args.comp_name = verify.get_current_component(allcomps)
             # Verify that we passed in a good component name
             verify.valid_components(
                 [args.comp_name], allcomps, ignore_case=args.ignore_case
