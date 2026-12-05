@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `-f`/`--force` option to `mepo tag create` (#373).
+
 ## [2.7.0] - 2026-11-19
 
 ### Changed

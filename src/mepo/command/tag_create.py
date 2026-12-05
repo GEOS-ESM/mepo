@@ -35,9 +35,12 @@ def run(args):
             tf.flush()
             subprocess.call([EDITOR, tf.name])
 
+    force = getattr(args, "force", False)
     for comp in comps2crttg:
         git = GitRepository(comp.remote, comp.local)
-        git.create_tag(args.tag_name, create_annotated_tag, args.message, tf_file)
+        git.create_tag(
+            args.tag_name, create_annotated_tag, args.message, tf_file, force=force
+        )
         print("+ {}: {}".format(comp.name, args.tag_name))
 
     if create_annotated_tag:
