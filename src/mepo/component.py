@@ -189,7 +189,9 @@ class MepoComponent(object):
     def serialize(self):
         d = {}
         for k in self.__slots__:
-            v = getattr(self, k)
+            v = getattr(
+                self, k, None
+            )  # older pickled mepo1 clones may lack newer slots
             if k == "version":
                 # namedtuple -> list
                 v = list(v)
