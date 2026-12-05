@@ -70,7 +70,11 @@ def sanitize_version_string(orig, curr, git):
     curr_type_is_tag_or_hash = curr_type == is_tag or curr_type == is_hash
 
     # Now if a type or hash...
-    if orig_type_is_tag_or_hash and curr_type_is_tag_or_hash:
+    if (
+        orig_type_is_tag_or_hash
+        and curr_type_is_tag_or_hash
+        and (orig_ver != curr_ver or orig_type != curr_type)
+    ):
 
         # Use rev-list to get the hash of the tag...
         orig_rev = git.rev_list(orig_ver)

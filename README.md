@@ -5,6 +5,11 @@
 
 ## Installation
 
+### Requirements
+
+- Python >= 3.9
+- Git >= 2.36 (required for partial clones of components with `recurse_submodules: true`)
+
 ### Using pip
 
 To install `mepo` using `pip`, run the following command:
@@ -113,7 +118,18 @@ User settings live in `~/.mepoconfig`. See the [example configuration](etc/mepoc
 
 ### Partial clones and submodules
 
-When a component enables `recurse_submodules: true`, blobless cloning (via `--partial=blobless`, configuration, or `blobless: true` in `components.yaml`) also filters its submodules using Git's `--also-filter-submodules` option. This requires Git 2.36 or newer and affects new clones only. Treeless cloning still falls back to a full clone for recursive components unless the component explicitly sets `blobless: true`.
+When a component enables `recurse_submodules: true`, blobless cloning (via `--partial=blobless`, configuration, or `blobless: true` in `components.yaml`) also filters its submodules using Git's `--also-filter-submodules` or `git submodule update --filter=...` option. This requires Git 2.36 or newer (checked at clone time) and affects new clones only. Treeless cloning still falls back to a full clone for recursive components unless the component explicitly sets `blobless: true`.
+
+### Parallel jobs
+
+`mepo clone`, `mepo status`, `mepo compare`, `mepo fetch`, and `mepo diff` support `-j` / `--jobs N` to bound parallel Git subprocesses (useful on HPC login nodes with process limits). The default is `1` (serial). You can set a shared default under `[git]` or override per command in `~/.mepoconfig`:
+
+```sh
+mepo config set git.jobs 4
+mepo config set clone.jobs 2   # per-command override (status, compare, fetch, diff also supported)
+```
+
+Precedence is: CLI `-j` / `--jobs` > `<command>.jobs` > `git.jobs` > default (`1`). Parallel `mepo clone` schedules repositories according to their nesting hierarchy in `components.yaml`, and `status`, `compare`, and `diff` preserve component order. `mepo restore-state` stays serial by default regardless of `git.jobs`. `--parallel` on `status` and `restore-state` is deprecated for removal in version 3 (it currently acts as shorthand for 4 threads; use `-j 4` or `~/.mepoconfig` instead).
 
 ### Git transport retries
 

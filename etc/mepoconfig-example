@@ -2,7 +2,8 @@
 #
 # .mepoconfig is a config file a la gitconfig with sections and options.
 #
-# Currently, .mepoconfig files recognize [init], [alias], [clone], and [git].
+# Currently, .mepoconfig files recognize [init], [alias], [clone], [status],
+# [compare], [fetch], [diff], and [git].
 #
 # =======================================================================
 #
@@ -82,6 +83,29 @@
 #
 #     mepo config set clone.partial <value>
 #
+#   The [clone] section also recognizes `jobs` (integer >= 1, overrides
+#   git.jobs) to limit parallel repository clones (overridden by `mepo clone -j/--jobs`):
+#
+#     [clone]
+#     jobs = 4
+#
+# =======================================================================
+#
+# [status], [compare], [fetch], and [diff] Sections
+#
+#   Each section recognizes `jobs` (integer >= 1, overrides git.jobs) to set
+#   its default worker count (overridden by -j/--jobs):
+#
+#     [status]
+#     jobs = 4
+#
+#   You set these options by running:
+#
+#     mepo config set status.jobs <value>
+#     mepo config set compare.jobs <value>
+#     mepo config set fetch.jobs <value>
+#     mepo config set diff.jobs <value>
+#
 # =======================================================================
 #
 # [git] Section
@@ -92,6 +116,12 @@
 #     [git]
 #     attempts = 6
 #     verbose = false
+#     jobs = 4
+#
+#   `jobs` sets the shared default worker count for `clone`, `status`,
+#   `compare`, `fetch`, and `diff` (default 1 when unset; overridden by
+#   `<command>.jobs` and `-j`/`--jobs`). `restore-state` ignores `git.jobs`
+#   and stays serial by default.
 #
 #   Unspecified options use the defaults shown above.
 #   You can set these options with mepo config set git.attempts <value> and

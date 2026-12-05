@@ -1,9 +1,12 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
+from itertools import repeat
 
 from shutil import get_terminal_size
 
 from ..state import MepoState
 from ..git import GitRepository
+from ..utilities import mepoconfig
 from ..utilities import verify
 
 
@@ -12,9 +15,16 @@ def run(args):
 
     allcomps = MepoState.read_state()
     comps2diff = _get_comps_to_diff(args.comp_name, allcomps)
+    jobs = mepoconfig.resolve_jobs("diff", getattr(args, "jobs", None))
 
-    for comp in comps2diff:
-        result = check_component_diff(comp, args)
+    if jobs > 1:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(check_component_diff, comps2diff, repeat(args)))
+        pairs = zip(comps2diff, results)
+    else:
+        pairs = ((comp, check_component_diff(comp, args)) for comp in comps2diff)
+
+    for comp, result in pairs:
         if result:
             if not foundDiff:
                 print("Diffing...", flush=True)
