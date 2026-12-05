@@ -59,6 +59,7 @@ class MepoArgParser:
         self.__diff()
         self.__fetch()
         self.__checkout()
+        self.__switch()
         self.__checkout_if_exists()
         self.__changed_files()
         self.__branch()
@@ -269,6 +270,42 @@ class MepoArgParser:
         )
         checkout.add_argument(
             "--detach", action="store_true", help="Detach upon checkout"
+        )
+
+    def __switch(self):
+        switch = self.subparsers.add_parser(
+            "switch",
+            description="Switch to branch `branch-name` in component `comp-name`. "
+            "If no components listed, switch in all. "
+            "Specifying `-c`/`--create` creates `branch-name` and switches to it; "
+            "`-d`/`--detach` switches to a tag or commit in detached HEAD state.",
+            aliases=mepoconfig.get_command_alias("switch"),
+        )
+        switch.add_argument(
+            "branch_name",
+            metavar="branch-name",
+            help="Name of branch (or ref with --detach)",
+        )
+        switch.add_argument(
+            "comp_name",
+            metavar="comp-name",
+            nargs="*",
+            help="Components to switch branch in",
+        )
+        switch.add_argument(
+            "-c",
+            "--create",
+            action="store_true",
+            help="Create and switch to the branch",
+        )
+        switch.add_argument(
+            "-d",
+            "--detach",
+            action="store_true",
+            help="Switch to a commit/tag in detached HEAD state",
+        )
+        switch.add_argument(
+            "-q", "--quiet", action="store_true", help="Suppress prints"
         )
 
     def __checkout_if_exists(self):
