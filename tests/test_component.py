@@ -1,8 +1,12 @@
+import importlib
 import os
+import pickle
 
 from mepo.component import stylize_local_path
 from mepo.component import MepoComponent
 from mepo.registry import Registry
+from mepo.state import MepoState
+from mepo.utilities.chdir import chdir as mepo_chdir
 from mepo.utilities.version import MepoVersion
 
 from _pytest.assertion import truncate
@@ -71,3 +75,37 @@ def test_MepoComponent():
         "git@github.com:", "https://github.com/"
     )
     assert fvdycore_serialized == get_fvdycore_serialized()
+
+
+def test_update_state_handles_mepo1_component_missing_slots(tmp_path):
+    comp = MepoComponent.__new__(MepoComponent)
+    comp.name = "env"
+    comp.local = "./@env"
+    comp.remote = "https://github.com/GEOS-ESM/ESMA_env.git"
+    comp.version = MepoVersion(name="v4.0.0", type="t", detached=True)
+    comp.sparse = None
+    comp.develop = "main"
+    comp.recurse_submodules = None
+    comp.fixture = False
+
+    serialized = comp.serialize()
+    assert serialized["ignore_submodules"] is None
+    assert serialized["blobless"] is None
+
+    mepo_dir = tmp_path / ".mepo"
+    mepo_dir.mkdir()
+    pkl_file = mepo_dir / "state.0.pkl"
+    with open(pkl_file, "wb") as fout:
+        pickle.dump([comp], fout)
+    (mepo_dir / "state.pkl").symlink_to("state.0.pkl")
+
+    update_state = importlib.import_module("mepo.command.update-state")
+    with mepo_chdir(tmp_path):
+        update_state.run(None)
+        assert (mepo_dir / "state.json").exists()
+        migrated = MepoState.read_state()
+
+    assert len(migrated) == 1
+    assert migrated[0].name == "env"
+    assert migrated[0].ignore_submodules is None
+    assert migrated[0].blobless is None

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `mepo update-state` failing with `AttributeError` on mepo1 state files missing newer `MepoComponent` attributes (`blobless`, `ignore_submodules`) (#372).
+
+### Added
+
+- Added offline unit tests for `mepo update-state` mepo1 migration and annotated `mepo tag create`/`delete` (#276).
+
 ## [2.7.0] - 2026-11-19
 
 ### Changed
